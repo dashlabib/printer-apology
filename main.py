@@ -31,17 +31,30 @@ def main() -> int:
     # Write the same line to /output/entry.txt; fall back to a local
     # output/entry.txt when /output is not writable (e.g. local runs).
     data = text.encode("utf-8")
+    path = None
     for directory in ("/output", os.path.join(os.getcwd(), "output")):
         try:
             os.makedirs(directory, exist_ok=True)
-            path = os.path.join(directory, "entry.txt")
-            with open(path, "wb") as fh:
+            candidate = os.path.join(directory, "entry.txt")
+            with open(candidate, "wb") as fh:
                 fh.write(data)
+            path = candidate
             break
         except OSError:
             continue
-    else:
+    if path is None:
         sys.stderr.write("could not write entry.txt to /output or ./output\n")
+        return 1
+
+    # Read the file back and verify it holds exactly the entry line:
+    # a write that silently truncated or garbled the text must not pass.
+    try:
+        with open(path, "rb") as fh:
+            if fh.read() != data:
+                sys.stderr.write("entry.txt read-back does not match the entry line\n")
+                return 1
+    except OSError:
+        sys.stderr.write("could not read back entry.txt for verification\n")
         return 1
 
     return 0
